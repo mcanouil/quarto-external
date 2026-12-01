@@ -5,7 +5,7 @@
 ## Installation
 
 ```bash
-quarto add mcanouil/quarto-external@1.8.2
+quarto add mcanouil/quarto-external@1.8.3
 ```
 
 This will install the extension under the `_extensions` subdirectory.
