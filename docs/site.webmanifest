@@ -1,0 +1,21 @@
+{
+  "name": "External",
+  "description": "A Quarto shortcode that includes markdown from another file or a URL, whole or by section, div, or line range.",
+  "lang": "en-GB",
+  "icons": [
+    {
+      "src": "/quarto-external/assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/quarto-external/assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "theme_color": "#101216",
+  "background_color": "#101216",
+  "display": "standalone",
+  "start_url": "/quarto-external/"
+}
