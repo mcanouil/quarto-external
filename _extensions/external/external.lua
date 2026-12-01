@@ -297,13 +297,8 @@ end
 --- @usage {{< external path/to/file.md#L10-20 >}}
 --- @usage {{< external path/to/file.md dedent=true >}}
 local function include_external(args, kwargs, _meta, _raw_args, _context)
-  checker:call('external', args, kwargs)
-
-  if #args == 0 then
-    log.log_warning(
-      EXTENSION_NAME,
-      'The external shortcode requires a file path as its first argument. Nothing was included.'
-    )
+  -- The checker reports a missing file argument itself, so the guard stays silent.
+  if not checker:call('external', args, kwargs) or #args == 0 then
     return pandoc.Null()
   end
 
