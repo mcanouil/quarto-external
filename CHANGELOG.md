@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.8.3 (2026-12-01)
+
 - build: Update the vendored Lua modules to 2.15.0 and the schema validator to 2.5.0.
 - fix: Report a missing file argument once, instead of once by the schema check and again by the shortcode.
 - docs: Declare the defaults of `shift-heading-level-by` and `dedent` in the schema, so they match the values the shortcode applies.
