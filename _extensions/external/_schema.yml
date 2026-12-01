@@ -19,9 +19,11 @@ shortcodes:
     attributes:
       shift-heading-level-by:
         type: integer
+        default: 0
         description: "Number of levels to shift headings in the included content, where values outside the range minus five to five saturate and produce a warning."
         aliases:
           - shift
       dedent:
         type: boolean
+        default: false
         description: "When true, strip the longest common leading whitespace from every code block in the included content."
