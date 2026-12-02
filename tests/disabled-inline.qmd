@@ -1,0 +1,9 @@
+---
+title: "Shortcode in inline context, disabled"
+extensions:
+  external:
+    enabled: false
+format: html
+---
+
+Before {{< external included.md >}} after.

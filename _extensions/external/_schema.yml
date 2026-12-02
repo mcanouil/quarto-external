@@ -2,6 +2,12 @@
 
 $schema: https://m.canouil.dev/quarto-wizard/assets/schema/v2/extension-schema.json
 
+options:
+  enabled:
+    type: boolean
+    default: true
+    description: "Enable or disable external."
+
 shortcodes:
   external:
     description: "Includes external markdown content from a file, optionally targeting a specific section, div, or line range."
