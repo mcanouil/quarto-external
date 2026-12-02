@@ -22,8 +22,8 @@ local check = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/sche
 --- `_schema.yml` on the way in and checks each call against the entry that
 --- describes it.
 ---
---- The schema declares no document options, so there is no document
---- configuration to check and `options` is never called.
+--- `check.shortcode` checks the document options (the `enabled` switch) once
+--- per render, before the first call.
 ---
 --- The validator is injected rather than required by the check module, so the
 --- two vendored sources stay independent of where the other was placed.
@@ -466,7 +466,9 @@ end
 
 --- Module export table.
 --- Defines the shortcode available to Quarto for including external content.
+--- `check.shortcode` checks the document options once and renders nothing when
+--- `extensions.external.enabled` is false.
 --- @type table<string, function>
 return {
-  ['external'] = include_external
+  ['external'] = check.shortcode(checker, include_external)
 }

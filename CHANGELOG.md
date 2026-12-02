@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- feat: Add the `enabled` option to turn the extension off on a page.
+
 ## 1.8.3 (2026-12-01)
 
 - build: Update the vendored Lua modules to 2.15.0 and the schema validator to 2.5.0.
