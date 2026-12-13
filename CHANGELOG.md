@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix: Include `.qmd` files under Quarto 2, with a warning that Quarto constructs in them are not processed there.
+
 ## 1.9.0 (2026-12-02)
 
 - feat: Add the `enabled` option to turn the extension off on a page.

@@ -7,3 +7,6 @@ project:
     - enabled-inline.qmd
     - disabled-block.qmd
     - disabled-inline.qmd
+    - included-callout.qmd
+    - q2-include.qmd
+    - error-paths.qmd

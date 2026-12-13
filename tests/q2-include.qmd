@@ -1,0 +1,14 @@
+---
+title: "Include a qmd file three times"
+format: html
+---
+
+Before.
+
+{{< external included-callout.qmd >}}
+
+{{< external included-callout.qmd >}}
+
+{{< external included-callout.qmd >}}
+
+After.

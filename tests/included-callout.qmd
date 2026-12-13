@@ -1,0 +1,10 @@
+---
+title: "Included file with a callout"
+format: html
+---
+
+::: {.callout-note}
+A note inside the included file.
+:::
+
+Included marker paragraph.

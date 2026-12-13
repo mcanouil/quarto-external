@@ -17,6 +17,7 @@ local content = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/co
 local header_utils = require(quarto.utils.resolve_path('_modules/header-utils.lua'):gsub('%.lua$', ''))
 local schema = require(quarto.utils.resolve_path('_vendor/quarto-wizard/schema.lua'):gsub('%.lua$', ''))
 local check = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/schema-check.lua'):gsub('%.lua$', ''))
+local engine = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/engine.lua'):gsub('%.lua$', ''))
 
 --- The schema check, built once and reused by every shortcode call. It reads
 --- `_schema.yml` on the way in and checks each call against the entry that
@@ -267,6 +268,9 @@ local function parse_bool(value)
   return nil
 end
 
+--- @type boolean Whether the unprocessed-content warning was already given.
+local warned_unprocessed = false
+
 --- Parse blocks from raw markdown, dispatching on `.qmd` vs `.md/.markdown`.
 --- For Markdown files, every shortcode in the source is escaped first so it
 --- renders as literal text (Quarto would otherwise reinterpret it).
@@ -275,7 +279,12 @@ end
 --- @return table Parsed Pandoc blocks
 local function parse_blocks(source, uri)
   if uri:lower():match('%.qmd$') then
-    return quarto.utils.string_to_blocks(source)
+    local blocks, reason = engine.string_to_blocks(source)
+    if reason and not warned_unprocessed then
+      warned_unprocessed = true
+      log.log_warning(EXTENSION_NAME, 'Included .qmd content is parsed as plain Markdown: ' .. reason .. '.')
+    end
+    return blocks
   end
   return pandoc.read(escape_shortcodes(source)).blocks
 end
@@ -291,7 +300,7 @@ end
 --- @param _meta table Document metadata (unused)
 --- @param _raw_args table Raw arguments (unused)
 --- @param _context table Context information (unused)
---- @return table Included content blocks or pandoc.Null() on error
+--- @return table Included content blocks or an empty table on error
 --- @usage {{< external path/to/file.md#section-id >}}
 --- @usage {{< external path/to/file.md#div-id >}}
 --- @usage {{< external path/to/file.md#L10-20 >}}
@@ -300,7 +309,7 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
   -- The checker reports a missing file argument itself, so the guard stays
   -- silent then. It speaks only when the checker had no schema to check against.
   if not checker:call('external', args, kwargs) then
-    return pandoc.Null()
+    return {}
   end
 
   if #args == 0 then
@@ -308,7 +317,7 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
       EXTENSION_NAME,
       'The external shortcode requires a file path as its first argument. Nothing was included.'
     )
-    return pandoc.Null()
+    return {}
   end
 
   --- @type string File URI to include
@@ -379,7 +388,7 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
       'Only markdown files (.md, .markdown, .qmd) are supported. ' ..
       'The file \'' .. uri .. '\' will not be included.'
     )
-    return pandoc.Null()
+    return {}
   end
 
   --- @type string|nil Contents of the fetched file
@@ -390,7 +399,7 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
       'Could not open file \'' .. uri .. '\'. ' ..
       'Please check that the file path is correct and the file is accessible.'
     )
-    return pandoc.Null()
+    return {}
   end
 
   -- Line-range request: slice raw text first, then parse the slice.
@@ -403,7 +412,7 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
         'Line range \'L' .. line_start .. '-' .. line_end .. '\' is empty in \'' .. uri .. '\'. ' ..
         'Check that the file has at least ' .. line_end .. ' lines and that start <= end.'
       )
-      return pandoc.Null()
+      return {}
     end
     --- @type table Pandoc blocks parsed from the slice.
     local slice_blocks = parse_blocks(slice, uri)
@@ -452,7 +461,7 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
       'Please check that the identifier matches a header or div in the file, ' ..
       'or use \'#L<start>-<end>\' for a line range.'
     )
-    return pandoc.Null()
+    return {}
   end
 
   if dedent then

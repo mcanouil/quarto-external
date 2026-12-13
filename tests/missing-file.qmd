@@ -1,0 +1,10 @@
+---
+title: "Missing file"
+format: html
+---
+
+Start marker.
+
+{{< external nope.qmd >}}
+
+End marker.
