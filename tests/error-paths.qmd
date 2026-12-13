@@ -1,0 +1,22 @@
+---
+title: "Error paths"
+format: html
+---
+
+Start marker.
+
+{{< external >}}
+
+Second marker.
+
+{{< external included.md#L9-12 >}}
+
+Third marker.
+
+{{< external included.md#nope >}}
+
+Fourth marker.
+
+{{< external run.sh >}}
+
+End marker.

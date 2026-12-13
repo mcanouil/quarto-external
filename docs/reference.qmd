@@ -70,7 +70,7 @@ The suffix decides the parser, and the two behave differently.
 
 | Suffix | Parser | Shortcodes in the file |
 | --- | --- | --- |
-| `.qmd` | Quarto's own | Run, so citations, cross-references, and shortcodes work. |
+| `.qmd` | Quarto's own | Run in Quarto 1, so citations, cross-references, and shortcodes work. Quarto 2 reads the file as plain Markdown and the extension warns once. |
 | `.md`, `.markdown` | Pandoc's reader | Escaped, so they render as visible text. |
 
 : What the suffix changes. {.striped .hover tbl-colwidths="[18,22,60]"}
