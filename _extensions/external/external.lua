@@ -268,18 +268,6 @@ local function parse_bool(value)
   return nil
 end
 
---- Result of a failed call. A shortcode alone in its paragraph runs in block
---- context, where empty inlines leave an empty paragraph and Quarto 2 reads
---- empty blocks as empty inlines, so one empty `Plain` prints nothing.
---- @param context string|nil Shortcode context
---- @return table Empty blocks in block context, empty inlines otherwise
-local function nothing(context)
-  if context == 'block' then
-    return pandoc.Blocks({ pandoc.Plain({}) })
-  end
-  return pandoc.Inlines({})
-end
-
 --- @type boolean Whether the unprocessed-content warning was already given.
 local warned_unprocessed = false
 
@@ -311,17 +299,17 @@ end
 --- @param kwargs table Named keyword arguments (shift-heading-level-by, shift, dedent)
 --- @param _meta table Document metadata (unused)
 --- @param _raw_args table Raw arguments (unused)
---- @param context string|nil Shortcode context, `block` when alone in its paragraph
---- @return table Included content blocks or an empty result on error
+--- @param _context table Context information (unused)
+--- @return table Included content blocks or an empty table on error
 --- @usage {{< external path/to/file.md#section-id >}}
 --- @usage {{< external path/to/file.md#div-id >}}
 --- @usage {{< external path/to/file.md#L10-20 >}}
 --- @usage {{< external path/to/file.md dedent=true >}}
-local function include_external(args, kwargs, _meta, _raw_args, context)
+local function include_external(args, kwargs, _meta, _raw_args, _context)
   -- The checker reports a missing file argument itself, so the guard stays
   -- silent then. It speaks only when the checker had no schema to check against.
   if not checker:call('external', args, kwargs) then
-    return nothing(context)
+    return {}
   end
 
   if #args == 0 then
@@ -329,7 +317,7 @@ local function include_external(args, kwargs, _meta, _raw_args, context)
       EXTENSION_NAME,
       'The external shortcode requires a file path as its first argument. Nothing was included.'
     )
-    return nothing(context)
+    return {}
   end
 
   --- @type string File URI to include
@@ -400,7 +388,7 @@ local function include_external(args, kwargs, _meta, _raw_args, context)
       'Only markdown files (.md, .markdown, .qmd) are supported. ' ..
       'The file \'' .. uri .. '\' will not be included.'
     )
-    return nothing(context)
+    return {}
   end
 
   --- @type string|nil Contents of the fetched file
@@ -411,7 +399,7 @@ local function include_external(args, kwargs, _meta, _raw_args, context)
       'Could not open file \'' .. uri .. '\'. ' ..
       'Please check that the file path is correct and the file is accessible.'
     )
-    return nothing(context)
+    return {}
   end
 
   -- Line-range request: slice raw text first, then parse the slice.
@@ -424,7 +412,7 @@ local function include_external(args, kwargs, _meta, _raw_args, context)
         'Line range \'L' .. line_start .. '-' .. line_end .. '\' is empty in \'' .. uri .. '\'. ' ..
         'Check that the file has at least ' .. line_end .. ' lines and that start <= end.'
       )
-      return nothing(context)
+      return {}
     end
     --- @type table Pandoc blocks parsed from the slice.
     local slice_blocks = parse_blocks(slice, uri)
@@ -473,7 +461,7 @@ local function include_external(args, kwargs, _meta, _raw_args, context)
       'Please check that the identifier matches a header or div in the file, ' ..
       'or use \'#L<start>-<end>\' for a line range.'
     )
-    return nothing(context)
+    return {}
   end
 
   if dedent then
