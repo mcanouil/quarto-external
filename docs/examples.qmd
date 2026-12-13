@@ -139,7 +139,7 @@ The sample starts at level one, so `shift=2` is here as well, to keep its headin
 :::
 
 The `{{{< meta title >}}}` in that file comes out as text.
-Had the same content been in a `.qmd` file, Quarto would have run it and printed this page's title instead.
+Had the same content been in a `.qmd` file, Quarto 1 would have run it and printed this page's title instead.
 
 ## The whole file
 
