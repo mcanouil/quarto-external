@@ -289,6 +289,66 @@ local function parse_blocks(source, uri)
   return pandoc.read(escape_shortcodes(source)).blocks
 end
 
+--- Parsed blocks of an included source, and the custom nodes already given out.
+--- Keyed by URI, with a `#` suffix for the source without its front matter.
+--- @type table<string, {blocks: table, used: table<string, boolean>}>
+local parsed_cache = {}
+
+--- Record the Quarto custom nodes (figures, theorems, callouts) in the blocks.
+--- A copy of a custom node shares its data with the original, so Quarto numbers
+--- two copies as one. Each parsed node must therefore be given out only once.
+--- @param blocks table Pandoc blocks about to be included
+--- @param used table<string, boolean> Identifiers of the nodes given out so far
+--- @return boolean True if one of the nodes was given out before
+local function claim_custom_nodes(blocks, used)
+  local repeated = false
+  local function claim(el)
+    local id = el.attributes.__quarto_custom_id
+    if id then
+      repeated = repeated or used[id] == true
+      used[id] = true
+    end
+  end
+  pandoc.Div(blocks):walk({ Div = claim, Span = claim })
+  return repeated
+end
+
+--- Get the blocks of a whole file, a section, or a div. The file is parsed once,
+--- and again only if the blocks hold a custom node that an earlier call used.
+--- @param contents string Raw file contents
+--- @param uri string Source URI
+--- @param element_id string|nil Section or div identifier, or nil for the whole file
+--- @return pandoc.Blocks|nil Blocks owned by the caller, or nil if the identifier is not found
+local function select_blocks(contents, uri, element_id)
+  local key = uri .. (element_id and '#' or '')
+  local entry = parsed_cache[key]
+  local reused = entry ~= nil
+  if not entry then
+    local source = element_id and strip_yaml_frontmatter(contents) or contents
+    entry = { blocks = parse_blocks(source, uri), used = {} }
+    parsed_cache[key] = entry
+  end
+
+  local blocks = entry.blocks
+  if element_id then
+    blocks = content.extract_section(blocks, element_id, true)
+      or content.extract_div(entry.blocks, element_id, false)
+    if not blocks then
+      return nil
+    end
+  end
+
+  if claim_custom_nodes(blocks, entry.used) and reused then
+    parsed_cache[key] = nil
+    return select_blocks(contents, uri, element_id)
+  end
+
+  -- A later filter can change a block in place, so the cache keeps its own.
+  return pandoc.Blocks(blocks):map(function(block)
+    return block:clone()
+  end)
+end
+
 --- Includes external content or a section/div from a file into a Pandoc document.
 --- Supports including entire markdown files, specific sections identified by header IDs,
 --- divs identified by their IDs, or a line range (`#L<start>-<end>` or `#L<n>`).
@@ -402,6 +462,9 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
     return {}
   end
 
+  --- @type pandoc.Blocks|nil Blocks to include.
+  local blocks
+
   -- Line-range request: slice raw text first, then parse the slice.
   if line_start and line_end then
     --- @type string|nil Raw slice between line_start and line_end (inclusive).
@@ -414,63 +477,27 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
       )
       return {}
     end
-    --- @type table Pandoc blocks parsed from the slice.
-    local slice_blocks = parse_blocks(slice, uri)
-    if dedent then
-      slice_blocks = dedent_code_blocks(slice_blocks)
+    blocks = parse_blocks(slice, uri)
+  else
+    blocks = select_blocks(contents, uri, element_id)
+    if not blocks then
+      log.log_error(
+        EXTENSION_NAME,
+        'Section or div \'#' .. element_id .. '\' not found in \'' .. uri .. '\'. ' ..
+        'Please check that the identifier matches a header or div in the file, ' ..
+        'or use \'#L<start>-<end>\' for a line range.'
+      )
+      return {}
     end
-    if shift then
-      slice_blocks = header_utils.shift_headers(slice_blocks, shift)
-    end
-    return pandoc.Blocks(slice_blocks)
-  end
-
-  --- @type string Source to parse into blocks
-  local source = element_id and strip_yaml_frontmatter(contents) or contents
-  --- @type table Pandoc blocks parsed from source
-  local contents_blocks = parse_blocks(source, uri)
-
-  if element_id then
-    --- @type table|nil Blocks for the requested section.
-    local section_blocks = content.extract_section(contents_blocks, element_id, true)
-    if section_blocks then
-      if dedent then
-        section_blocks = dedent_code_blocks(section_blocks)
-      end
-      if shift then
-        section_blocks = header_utils.shift_headers(section_blocks, shift)
-      end
-      return pandoc.Blocks(section_blocks)
-    end
-
-    --- @type table|nil Blocks for the requested div.
-    local div_blocks = content.extract_div(contents_blocks, element_id, false)
-    if div_blocks then
-      if dedent then
-        div_blocks = dedent_code_blocks(div_blocks)
-      end
-      if shift then
-        div_blocks = header_utils.shift_headers(div_blocks, shift)
-      end
-      return pandoc.Blocks(div_blocks)
-    end
-
-    log.log_error(
-      EXTENSION_NAME,
-      'Section or div \'#' .. element_id .. '\' not found in \'' .. uri .. '\'. ' ..
-      'Please check that the identifier matches a header or div in the file, ' ..
-      'or use \'#L<start>-<end>\' for a line range.'
-    )
-    return {}
   end
 
   if dedent then
-    contents_blocks = dedent_code_blocks(contents_blocks)
+    blocks = dedent_code_blocks(blocks)
   end
   if shift then
-    contents_blocks = header_utils.shift_headers(contents_blocks, shift)
+    blocks = header_utils.shift_headers(blocks, shift)
   end
-  return contents_blocks
+  return pandoc.Blocks(blocks)
 end
 
 --- Module export table.

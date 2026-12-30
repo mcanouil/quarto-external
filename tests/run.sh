@@ -52,4 +52,48 @@ for marker in 'Start marker' 'Second marker' 'Third marker' 'Fourth marker' 'End
   fi
 done
 
+# Sections of one file, included more than once. Each call gets its own blocks,
+# and the file is parsed again only when a call repeats a figure, theorem or callout.
+if diff <(
+  grep -oE '<h[1-6][^>]*>(One|Two|Three|Usage)<|(Figure&nbsp;|Theorem )[0-9]+|<code> *[a-z]+-code|Parses: [0-9]+' \
+    _site/section-cache.html | sed -E 's/<(h[1-6])[^>]*>/\1 /; s/<$//; s/&nbsp;/ /'
+) - <<'EXPECTED'
+h2 One
+<code>one-code
+Figure 1
+Theorem 1
+h1 Two
+<code>two-code
+h1 Three
+h2 Usage
+<code>    usage-code
+h3 One
+<code>one-code
+Figure 2
+Theorem 2
+h3 Usage
+<code>usage-code
+h2 Usage
+<code>    usage-code
+h1 One
+<code>one-code
+Figure 3
+Theorem 3
+h1 Two
+<code>    two-code
+h1 Three
+h2 Usage
+<code>    usage-code
+h1 Two
+<code>    two-code
+h1 Two
+Parses: 5
+EXPECTED
+then
+  echo "ok   section-cache"
+else
+  echo "FAIL section-cache: output differs, see above" >&2
+  failures=$((failures + 1))
+fi
+
 exit "${failures}"

@@ -1,0 +1,25 @@
+---
+title: "Include sections of one file"
+format: html
+filters:
+  - at: post-quarto
+    path: count-parses.lua
+---
+
+{{< external included-sections.qmd#one shift=1 >}}
+
+{{< external included-sections.qmd#two dedent=true >}}
+
+{{< external included-sections.qmd#three >}}
+
+{{< external included-sections.qmd#one shift=2 >}}
+
+{{< external included-sections.qmd#usage dedent=true shift=1 >}}
+
+{{< external included-sections.qmd#usage >}}
+
+{{< external included-sections.qmd >}}
+
+{{< external included-sections.qmd#two >}}
+
+{{< external included-sections.qmd#L19-21 >}}

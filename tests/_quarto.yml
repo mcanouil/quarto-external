@@ -8,4 +8,5 @@ project:
     - disabled-block.qmd
     - disabled-inline.qmd
     - q2-include.qmd
+    - section-cache.qmd
     - error-paths.qmd
