@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.10.0 (2026-12-30)
+
 - fix: Include `.qmd` files under Quarto 2, with a warning that Quarto constructs in them are not processed there.
 - fix: Show the shortcodes of a remote file as text instead of running them. To run those of a remote `.qmd` file as before, set `extensions.external.remote-shortcodes` to `true`. (#75)
 - perf: Parse an included file once when a page includes several of its sections, instead of once for each call. (#74)
