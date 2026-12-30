@@ -2,7 +2,10 @@
 local count = 0
 local string_to_blocks = quarto.utils.string_to_blocks
 quarto.utils.string_to_blocks = function(source)
-  count = count + 1
+  -- The extension parses an empty text once to tell which Quarto runs it.
+  if source ~= '' then
+    count = count + 1
+  end
   return string_to_blocks(source)
 end
 

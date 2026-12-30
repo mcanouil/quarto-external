@@ -102,7 +102,8 @@ work=remote/_work
 rm -rf "${work}"
 mkdir -p "${work}"
 server=''
-trap 'if [ -n "${server}" ]; then kill "${server}"; fi; rm -rf "${work}" remote-*.qmd remote-*.html remote-*_files' EXIT
+q2_dir=''
+trap 'if [ -n "${server}" ]; then kill "${server}"; fi; rm -rf "${work}" ${q2_dir:+"${q2_dir}"} remote-*.qmd remote-*.html remote-*_files' EXIT
 python3 remote/serve.py remote "${work}/port" &
 server=$!
 tries=0
@@ -179,5 +180,37 @@ done
 expect remote-qmd 'shows an escaped shortcode as Quarto does' grep -qF 'and {{&lt; env ESCAPED &gt;}} and' remote-qmd.html
 expect remote-on 'runs the shortcodes' [ "$(shown remote-on)" -gt 0 ]
 expect remote-local 'runs the shortcodes' [ "$(shown remote-local)" -gt 0 ]
+
+# Quarto 2 cannot parse a shortcode in an included file, so the extension shows
+# each one as text, in a local file and in a remote file.
+if command -v q2 >/dev/null; then
+  q2_dir=$(mktemp -d)
+  cp -R ../_extensions "${q2_dir}/_extensions"
+  cp remote/source.md remote/source.qmd included.md "${q2_dir}/"
+  for source in source.md source.qmd "http://${address}/source.md" "http://${address}/source.qmd"; do
+    name="q2 ${source/"${address}"/remote}"
+    printf -- '---\ntitle: "value-of-the-title"\n---\n\n{{< external %s >}}\n' "${source}" >"${q2_dir}/page.qmd"
+    rm -f "${q2_dir}/page.html"
+    if ! (cd "${q2_dir}" && EXTERNAL_TEST_VALUE=value-of-the-build q2 render page.qmd --quiet); then
+      expect "${name}" 'renders' false
+      continue
+    fi
+    # The title of the page is left out, and Quarto 2 writes `"` in code as an entity.
+    body=$(sed -n '/<main/,/<\/main>/p' "${q2_dir}/page.html" | sed -e '/<header/,/<\/header>/d' -e 's/&quot;/"/g')
+    expect "${name}" 'no shortcode runs' \
+      [ "$(grep -cE 'value-of-the-(build|title)|quarto-unresolved-shortcode' <<<"${body}")" = 0 ]
+    for text in \
+      'Text {{&lt; env EXTERNAL_TEST_VALUE &gt;}} and {{&lt;env EXTERNAL_TEST_VALUE&gt;}} and {{&lt; env ESCAPED &gt;}} and {{% env PERCENT %}}.' \
+      'Title {{&lt; meta title &gt;}}, {{&lt;meta title&gt;}}, {{&lt; meta title &gt;}} and {{% meta title %}}.' \
+      '>{{&lt;env EXTERNAL_TEST_VALUE&gt;}}</code>' \
+      '{{&lt; env EXTERNAL_TEST_VALUE "{x}" &gt;}}' \
+      '{{&lt; external included.md &gt;}}' \
+      'href="https://example.org/{{%3C'; do
+      expect "${name}" "shows ${text}" grep -qF "${text}" <<<"${body}"
+    done
+  done
+else
+  echo 'skip q2: q2 is not on the path'
+fi
 
 exit "${failures}"

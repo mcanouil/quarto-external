@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix: Render an included file that holds a shortcode under Quarto 2, and show the shortcode as text.
+
 ## 1.10.0 (2026-12-30)
 
 - fix: Include `.qmd` files under Quarto 2, with a warning that Quarto constructs in them are not processed there.

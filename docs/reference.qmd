@@ -71,8 +71,8 @@ The suffix decides the parser, and the two behave differently.
 
 | Suffix | Parser | Shortcodes in the file |
 | --- | --- | --- |
-| `.qmd` | Quarto's own | Run in Quarto 1 for a local file, so citations, cross-references, and shortcodes work. A [remote file](#remote-files) shows them as text by default. Quarto 2 reads the file as plain Markdown and the extension warns once. |
-| `.md`, `.markdown` | Pandoc's reader | Escaped, so they render as visible text. |
+| `.qmd` | Quarto's own | Run in Quarto 1 for a local file, so citations, cross-references, and shortcodes work. A [remote file](#remote-files) shows them as text by default. Quarto 2 reads the file as plain Markdown, [shows them as text](#quarto-2) and the extension warns once. |
+| `.md`, `.markdown` | Pandoc's reader | Escaped, so they render as visible text. Quarto 2 [shows them as text](#quarto-2) too. |
 
 : What the suffix changes. {.striped .hover tbl-colwidths="[18,22,60]"}
 
@@ -82,6 +82,12 @@ Anything else is refused with a warning, and the shortcode renders nothing.
 YAML front matter is removed only when a `#<id>` fragment is used.
 A whole-file or line-range include passes the raw text to the parser, front matter and all.
 :::
+
+## Quarto 2
+
+Quarto 2 runs no shortcode of an included file.
+It shows each one as text, for a local file and for a remote file, also with `remote-shortcodes: true`.
+Its parser can also stop the render on braces that are not part of a shortcode, for example `{{lang}}` in a sentence.
 
 ## Remote files
 

@@ -141,25 +141,93 @@ local function is_remote(uri)
   return scheme ~= nil and scheme:lower() ~= 'file'
 end
 
+--- The answer of `runs_included_shortcodes`, asked once.
+--- @type boolean|nil
+local quarto1
+
 --- Tell whether this Quarto runs the shortcodes of parsed content.
---- Quarto 2 does not, so a remote file needs no change there, and its parser
---- rejects a broken opener.
+--- Quarto 2 does not.
 --- @return boolean
 local function runs_included_shortcodes()
-  local _, reason = engine.string_to_blocks('')
-  return reason == nil
+  if quarto1 == nil then
+    local _, reason = engine.string_to_blocks('')
+    quarto1 = reason == nil
+  end
+  return quarto1
+end
+
+--- Reduce a shortcode that the author escaped to the text that Quarto shows for it.
+--- @param source string Source markdown
+--- @return string
+local function unescape_shortcodes(source)
+  return (source
+    :gsub('{{{<(.-)>}}}', '{{<%1>}}')
+    :gsub('{{</%*(.-)%*/>}}', '{{<%1>}}'))
 end
 
 --- Break every shortcode opener in the source, before any parser reads it.
---- A shortcode that the author escaped is first reduced to the text that Quarto
---- shows for it.
 --- @param source string Source markdown
 --- @return string
 local function break_shortcodes(source)
-  return (source
-    :gsub('{{{<(.-)>}}}', '{{<%1>}}')
-    :gsub('{{</%*(.-)%*/>}}', '{{<%1>}}')
-    :gsub(OPENER, BROKEN_OPENER))
+  return (unescape_shortcodes(source):gsub(OPENER, BROKEN_OPENER))
+end
+
+--- Replace every shortcode with a token before Quarto 2 reads the source.
+--- Its parser makes its own shortcode node of `{{< name >}}`, and stops the
+--- render on the forms it cannot read, such as `{{<name>}}` and `{{% name %}}`.
+--- @param source string Source markdown
+--- @return string source The source with one token for each shortcode
+--- @return function reveal Puts the shortcodes back in parsed blocks, with broken openers
+local function hide_shortcodes(source)
+  local store, parts, position = {}, {}, 1
+  source = unescape_shortcodes(source)
+  while true do
+    local start = source:find('{{+[<%%&]', position)
+    if not start then
+      break
+    end
+    -- The braces of a shortcode balance, unless a quoted value holds one. A
+    -- shortcode that has no closer in its paragraph keeps only its opener hidden.
+    local span = source:match('^%b{}', start)
+    if not (span and span:match('[>%%;]}}+$')) then
+      span = source:match('^{{+[<%%&].-[>%%;]}}+', start)
+      if not span or span:find('\n%s*\n') then
+        span = source:match('^{{+[<%%&]', start)
+      end
+    end
+    store[#store + 1] = span:gsub(OPENER, BROKEN_OPENER)
+    parts[#parts + 1] = source:sub(position, start - 1)
+    -- A plain word, because the parser rejects control and private-use characters.
+    parts[#parts + 1] = 'qqshortcode' .. #store .. 'qq'
+    position = start + #span
+  end
+  parts[#parts + 1] = source:sub(position)
+
+  local function show(text)
+    return (text:gsub('qqshortcode(%d+)qq', function(n)
+      return store[tonumber(n)]
+    end))
+  end
+
+  local function element(el)
+    for _, field in ipairs({ 'text', 'target', 'src', 'title' }) do
+      if type(el[field]) == 'string' then
+        el[field] = show(el[field])
+      end
+    end
+    if el.attributes then
+      for name, value in pairs(el.attributes) do
+        el.attributes[name] = show(value)
+      end
+    end
+    return el
+  end
+
+  local function reveal(blocks)
+    return pandoc.Div(blocks):walk({ Inline = element, Block = element }).content
+  end
+
+  return table.concat(parts), reveal
 end
 
 --- Show broken openers as written again, in every place where that cannot run
@@ -395,27 +463,35 @@ local warned_unprocessed = false
 --- For Markdown files, every shortcode in the source is escaped first so it
 --- renders as literal text (Quarto would otherwise reinterpret it).
 --- For a remote file, no shortcode runs unless the document asks for it.
+--- Quarto 2 shows every shortcode of an included file as text.
 --- @param source string Raw markdown source
 --- @param uri string Source URI, used to detect `.qmd` and remote files
 --- @param run_remote boolean Whether a remote file may run its shortcodes
 --- @return table Parsed Pandoc blocks
 local function parse_blocks(source, uri, run_remote)
-  local disarm = is_remote(uri) and not run_remote and runs_included_shortcodes()
-  if disarm then
+  local hidden = not runs_included_shortcodes()
+  local disarm = hidden or (is_remote(uri) and not run_remote)
+  local reveal
+  if hidden then
+    source, reveal = hide_shortcodes(source)
+  elseif disarm then
     source = break_shortcodes(source)
   end
+  local blocks
   if uri:lower():match('%.qmd$') then
-    local blocks, reason = engine.string_to_blocks(source)
+    local reason
+    blocks, reason = engine.string_to_blocks(source)
     if reason and not warned_unprocessed then
       warned_unprocessed = true
       log.log_warning(EXTENSION_NAME, 'Included .qmd content is parsed as plain Markdown: ' .. reason .. '.')
     end
-    return disarm and disarm_blocks(blocks) or blocks
+  else
+    blocks = pandoc.read(disarm and source or escape_shortcodes(source)).blocks
   end
-  if disarm then
-    return disarm_blocks(pandoc.read(source).blocks)
+  if reveal then
+    blocks = reveal(blocks)
   end
-  return pandoc.read(escape_shortcodes(source)).blocks
+  return disarm and disarm_blocks(blocks) or blocks
 end
 
 --- Parsed blocks of an included source, and the custom nodes already given out.

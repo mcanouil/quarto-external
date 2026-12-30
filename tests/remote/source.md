@@ -1,5 +1,7 @@
 Text {{< env EXTERNAL_TEST_VALUE >}} and {{<env EXTERNAL_TEST_VALUE>}} and {{{< env ESCAPED >}}} and {{% env PERCENT %}}.
 
+Title {{< meta title >}}, {{<meta title>}}, {{{< meta title >}}} and {{% meta title %}}.
+
 Code `{{<env EXTERNAL_TEST_VALUE>}}` and [link](https://example.org/{{< env EXTERNAL_TEST_VALUE >}}).
 
 ```
