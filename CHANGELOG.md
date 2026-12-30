@@ -3,7 +3,7 @@
 ## Unreleased
 
 - fix: Include `.qmd` files under Quarto 2, with a warning that Quarto constructs in them are not processed there.
-- perf: Parse an included file once when a page includes several of its sections, instead of once for each call.
+- perf: Parse an included file once when a page includes several of its sections, instead of once for each call. (#74)
 
 ## 1.9.0 (2026-12-02)
 
