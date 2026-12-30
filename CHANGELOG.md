@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- fix: Render an included file that holds a shortcode under Quarto 2, and show the shortcode as text.
+- fix: Render an included file that holds a shortcode under Quarto 2, and show the shortcode as text. (#78)
 
 ## 1.10.0 (2026-12-30)
 
