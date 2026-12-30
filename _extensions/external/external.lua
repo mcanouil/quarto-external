@@ -176,11 +176,6 @@ local function disarm_blocks(blocks)
     return (restore(text):gsub(OPENER, BROKEN_OPENER))
   end
 
-  -- A shortcode node can be written by hand, without `{{<`.
-  local function is_shortcode_node(el)
-    return el.attributes.__quarto_custom_type == 'Shortcode'
-  end
-
   local function attributes(el)
     for name, value in pairs(el.attributes) do
       if value:find(OPENER, 1, true) then
@@ -207,6 +202,14 @@ local function disarm_blocks(blocks)
     return el
   end
 
+  -- A shortcode node can be written by hand, without `{{<`, so it is removed.
+  local function container(el)
+    if el.attributes.__quarto_custom_type == 'Shortcode' then
+      return {}
+    end
+    return attributes(el)
+  end
+
   -- A URL holds no invisible character, so its `<` is percent-encoded instead.
   local function url(target)
     local bare = target:gsub('%%E2%%81%%A0', ''):gsub('\u{2060}', '')
@@ -227,18 +230,8 @@ local function disarm_blocks(blocks)
       return el
     end,
     Header = attributes,
-    Div = function(el)
-      if is_shortcode_node(el) then
-        return {}
-      end
-      return attributes(el)
-    end,
-    Span = function(el)
-      if is_shortcode_node(el) then
-        return {}
-      end
-      return attributes(el)
-    end,
+    Div = container,
+    Span = container,
     Link = function(el)
       el.target = url(el.target)
       return attributes(el)
@@ -407,12 +400,11 @@ local warned_unprocessed = false
 --- @param run_remote boolean Whether a remote file may run its shortcodes
 --- @return table Parsed Pandoc blocks
 local function parse_blocks(source, uri, run_remote)
-  local is_qmd = uri:lower():match('%.qmd$') ~= nil
   local disarm = is_remote(uri) and not run_remote and runs_included_shortcodes()
   if disarm then
     source = break_shortcodes(source)
   end
-  if is_qmd then
+  if uri:lower():match('%.qmd$') then
     local blocks, reason = engine.string_to_blocks(source)
     if reason and not warned_unprocessed then
       warned_unprocessed = true

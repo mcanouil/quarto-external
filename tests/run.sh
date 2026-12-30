@@ -108,7 +108,8 @@ server=$!
 tries=0
 while [ ! -s "${work}/port" ]; do
   tries=$((tries + 1))
-  if [ "${tries}" -gt 1000000 ] || ! kill -0 "${server}" 2>/dev/null; then
+  sleep 0.1
+  if [ "${tries}" -gt 100 ] || ! kill -0 "${server}" 2>/dev/null; then
     echo 'FAIL remote: the local server did not start' >&2
     exit 1
   fi
