@@ -1,0 +1,41 @@
+# One {#one}
+
+::: {#fig-one}
+
+```
+one-code
+```
+
+A figure caption.
+
+:::
+
+::: {#thm-one}
+
+A statement.
+
+:::
+
+# Two {#two}
+
+Two text.
+
+```
+    two-code
+```
+
+# Three {#three}
+
+::: {#usage}
+
+## Usage {#usage-title}
+
+::: {.callout-note}
+
+```
+    usage-code
+```
+
+:::
+
+:::
