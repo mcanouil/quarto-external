@@ -26,6 +26,13 @@ extensions:
 A page with the switch off includes nothing.
 The default is `true`.
 
+## Remote files
+
+A remote file is trusted like the content of the page.
+By default, it shows its shortcodes as text.
+To run the shortcodes of remote `.qmd` files, set `remote-shortcodes: true` under `extensions.external`.
+See [Remote files](https://m.canouil.dev/quarto-external/reference.html#remote-files).
+
 ## Documentation
 
 The full documentation lives at <https://m.canouil.dev/quarto-external/>: every fragment form, heading shifting, dedenting, and the validation rules.

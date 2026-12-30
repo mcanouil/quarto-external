@@ -123,6 +123,126 @@ local function escape_shortcodes(source)
   return source
 end
 
+--- Word joiners (U+2060) are invisible. The first stops `{{<` from opening a shortcode,
+--- and the second stops `<name` from being read as an HTML tag.
+local OPENER = '{{<'
+local BROKEN_OPENER = '{{\u{2060}<\u{2060}'
+
+--- Tell whether a URI is read from the network or carries its own content.
+--- This follows Pandoc, which reads a `file:` URI and a path without a scheme
+--- from disk. A scheme has two letters or more, so a drive letter is not one.
+--- @param uri string File URI without its fragment
+--- @return boolean
+local function is_remote(uri)
+  if uri:match('^//') then
+    return true
+  end
+  local scheme = uri:match('^(%a[%w+.%-]+):')
+  return scheme ~= nil and scheme:lower() ~= 'file'
+end
+
+--- Tell whether this Quarto runs the shortcodes of parsed content.
+--- Quarto 2 does not, so a remote file needs no change there, and its parser
+--- rejects a broken opener.
+--- @return boolean
+local function runs_included_shortcodes()
+  local _, reason = engine.string_to_blocks('')
+  return reason == nil
+end
+
+--- Break every shortcode opener in the source, before any parser reads it.
+--- A shortcode that the author escaped is first reduced to the text that Quarto
+--- shows for it.
+--- @param source string Source markdown
+--- @return string
+local function break_shortcodes(source)
+  return (source
+    :gsub('{{{<(.-)>}}}', '{{<%1>}}')
+    :gsub('{{</%*(.-)%*/>}}', '{{<%1>}}')
+    :gsub(OPENER, BROKEN_OPENER))
+end
+
+--- Show broken openers as written again, in every place where that cannot run
+--- them, and break the openers that the parser decoded (`&lt;` in an attribute).
+--- Quarto runs shortcodes in code, raw content, math, link targets and
+--- attributes, so plain text is the only place that needs no other form.
+--- @param blocks table Parsed blocks
+--- @return pandoc.Blocks
+local function disarm_blocks(blocks)
+  local function restore(text)
+    return (text:gsub(BROKEN_OPENER, OPENER))
+  end
+  local function broken(text)
+    return (restore(text):gsub(OPENER, BROKEN_OPENER))
+  end
+
+  local function attributes(el)
+    for name, value in pairs(el.attributes) do
+      if value:find(OPENER, 1, true) then
+        el.attributes[name] = broken(value)
+      end
+    end
+    return el
+  end
+
+  local function code(el)
+    local text = restore(el.text)
+    if text:find(OPENER, 1, true) then
+      el.text = text
+      el.attributes.shortcodes = 'false'
+    end
+    return el
+  end
+
+  local function raw(el)
+    local text = restore(el.text)
+    if text:find(OPENER, 1, true) then
+      el.text = el.format:match('^html') and (text:gsub(OPENER, '{{&lt;')) or broken(text)
+    end
+    return el
+  end
+
+  -- A shortcode node can be written by hand, without `{{<`, so it is removed.
+  local function container(el)
+    if el.attributes.__quarto_custom_type == 'Shortcode' then
+      return {}
+    end
+    return attributes(el)
+  end
+
+  -- A URL holds no invisible character, so its `<` is percent-encoded instead.
+  local function url(target)
+    local bare = target:gsub('%%E2%%81%%A0', ''):gsub('\u{2060}', '')
+    return (bare:gsub(OPENER, '{{%%3C'))
+  end
+
+  return pandoc.Div(blocks):walk({
+    Str = function(el)
+      el.text = restore(el.text)
+      return el
+    end,
+    Code = code,
+    CodeBlock = code,
+    RawInline = raw,
+    RawBlock = raw,
+    Math = function(el)
+      el.text = restore(el.text):gsub(OPENER, '{{ <')
+      return el
+    end,
+    Header = attributes,
+    Div = container,
+    Span = container,
+    Link = function(el)
+      el.target = url(el.target)
+      return attributes(el)
+    end,
+    Image = function(el)
+      el.src = url(el.src)
+      return attributes(el)
+    end,
+  }).content
+end
+
 --- Parse the URI fragment into a line range, section/div ID, or nothing.
 --- Accepts:
 ---   * `L10`        single line.
@@ -274,17 +394,26 @@ local warned_unprocessed = false
 --- Parse blocks from raw markdown, dispatching on `.qmd` vs `.md/.markdown`.
 --- For Markdown files, every shortcode in the source is escaped first so it
 --- renders as literal text (Quarto would otherwise reinterpret it).
+--- For a remote file, no shortcode runs unless the document asks for it.
 --- @param source string Raw markdown source
---- @param uri string Source URI, used to detect `.qmd` files
+--- @param uri string Source URI, used to detect `.qmd` and remote files
+--- @param run_remote boolean Whether a remote file may run its shortcodes
 --- @return table Parsed Pandoc blocks
-local function parse_blocks(source, uri)
+local function parse_blocks(source, uri, run_remote)
+  local disarm = is_remote(uri) and not run_remote and runs_included_shortcodes()
+  if disarm then
+    source = break_shortcodes(source)
+  end
   if uri:lower():match('%.qmd$') then
     local blocks, reason = engine.string_to_blocks(source)
     if reason and not warned_unprocessed then
       warned_unprocessed = true
       log.log_warning(EXTENSION_NAME, 'Included .qmd content is parsed as plain Markdown: ' .. reason .. '.')
     end
-    return blocks
+    return disarm and disarm_blocks(blocks) or blocks
+  end
+  if disarm then
+    return disarm_blocks(pandoc.read(source).blocks)
   end
   return pandoc.read(escape_shortcodes(source)).blocks
 end
@@ -318,14 +447,15 @@ end
 --- @param contents string Raw file contents
 --- @param uri string Source URI
 --- @param element_id string|nil Section or div identifier, or nil for the whole file
+--- @param run_remote boolean Whether a remote file may run its shortcodes
 --- @return pandoc.Blocks|nil Blocks owned by the caller, or nil if the identifier is not found
-local function select_blocks(contents, uri, element_id)
+local function select_blocks(contents, uri, element_id, run_remote)
   local key = uri .. (element_id and '#' or '')
   local entry = parsed_cache[key]
   local reused = entry ~= nil
   if not entry then
     local source = element_id and strip_yaml_frontmatter(contents) or contents
-    entry = { blocks = parse_blocks(source, uri), used = {} }
+    entry = { blocks = parse_blocks(source, uri, run_remote), used = {} }
     parsed_cache[key] = entry
   end
 
@@ -340,7 +470,7 @@ local function select_blocks(contents, uri, element_id)
 
   if claim_custom_nodes(blocks, entry.used) and reused then
     parsed_cache[key] = nil
-    return select_blocks(contents, uri, element_id)
+    return select_blocks(contents, uri, element_id, run_remote)
   end
 
   -- A later filter can change a block in place, so the cache keeps its own.
@@ -462,6 +592,9 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
     return {}
   end
 
+  -- The schema reads the value, so a value that is not a boolean keeps the default.
+  local run_remote = checker:option('remote-shortcodes') == true
+
   --- @type pandoc.Blocks|nil Blocks to include.
   local blocks
 
@@ -477,9 +610,9 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
       )
       return {}
     end
-    blocks = parse_blocks(slice, uri)
+    blocks = parse_blocks(slice, uri, run_remote)
   else
-    blocks = select_blocks(contents, uri, element_id)
+    blocks = select_blocks(contents, uri, element_id, run_remote)
     if not blocks then
       log.log_error(
         EXTENSION_NAME,

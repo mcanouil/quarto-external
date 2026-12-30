@@ -19,6 +19,7 @@ description: "The complete external configuration: the URI and its fragment form
 
 A relative path is resolved against the directory of the document that carries the shortcode, not against the project root, so `../shared/notes.md` reaches a sibling directory the same way a relative link would.
 A URL is fetched over the network at render time.
+By default, a remote file [shows its shortcodes as text](#remote-files).
 
 ::: {.callout-important}
 The shortcode must sit on a line of its own, with a blank line before and after.
@@ -70,7 +71,7 @@ The suffix decides the parser, and the two behave differently.
 
 | Suffix | Parser | Shortcodes in the file |
 | --- | --- | --- |
-| `.qmd` | Quarto's own | Run in Quarto 1, so citations, cross-references, and shortcodes work. Quarto 2 reads the file as plain Markdown and the extension warns once. |
+| `.qmd` | Quarto's own | Run in Quarto 1 for a local file, so citations, cross-references, and shortcodes work. A [remote file](#remote-files) shows them as text by default. Quarto 2 reads the file as plain Markdown and the extension warns once. |
 | `.md`, `.markdown` | Pandoc's reader | Escaped, so they render as visible text. |
 
 : What the suffix changes. {.striped .hover tbl-colwidths="[18,22,60]"}
@@ -81,6 +82,33 @@ Anything else is refused with a warning, and the shortcode renders nothing.
 YAML front matter is removed only when a `#<id>` fragment is used.
 A whole-file or line-range include passes the raw text to the parser, front matter and all.
 :::
+
+## Remote files
+
+A file is remote when its URI starts with `//`, or with a scheme other than `file:`, for example `https:` or `data:`.
+
+A remote file is trusted like the content of the page.
+Its raw HTML and its scripts go to the output as they are.
+Include a remote file only if you trust the people who can change it.
+
+By default, Quarto 1 shows the shortcodes of a remote file as text, and runs none of them.
+For example, the reader sees `{{{< env HOME >}}}`, not the value of the variable.
+A shortcode that the author of the file already escaped shows as Quarto shows it.
+This is also true for an `include` shortcode, so a remote file cannot add the content of another file.
+
+To run the shortcodes of remote `.qmd` files, set `remote-shortcodes: true` in the front matter of the page, or in `_quarto.yml`.
+
+```yaml
+extensions:
+  external:
+    remote-shortcodes: true
+```
+
+The option applies to all remote files of the page.
+A shortcode of a remote file can then read environment variables and local files, and publish them in your page.
+The option has no effect on a `.md` or `.markdown` file, which never runs its shortcodes.
+
+Quarto 2 runs no shortcode of an included file, with or without the option.
 
 ## Caching
 
@@ -111,5 +139,6 @@ Check a path before you rely on it, and expect a failed build rather than a docu
 
 - Markdown only: `.md`, `.markdown`, and `.qmd`.
 - Code cells in the included file are never executed, in any format.
+- Where a remote file has a shortcode in an attribute or in the file name of a code block, the output holds an invisible character (U+2060). The character stops the shortcode.
 - Identifiers come across as they are written. Including the same heading or div twice on one page, or including a section that contains an identifier the page already carries, puts that identifier in the output twice, and only the first is reachable by an anchor link. Pull each part of a file once.
 - Including from outside the project makes the document depend on something the project does not version. A URL can change or disappear, and the build stops being reproducible.
