@@ -198,14 +198,15 @@ if command -v q2 >/dev/null; then
     # The title of the page is left out, and Quarto 2 writes `"` in code as an entity.
     body=$(sed -n '/<main/,/<\/main>/p' "${q2_dir}/page.html" | sed -e '/<header/,/<\/header>/d' -e 's/&quot;/"/g')
     expect "${name}" 'no shortcode runs' \
-      [ "$(grep -cE 'value-of-the-(build|title)|quarto-unresolved-shortcode' <<<"${body}")" = 0 ]
+      [ "$(grep -cE 'value-of-the-(build|title)|quarto-unresolved-shortcode|qqshortcode' <<<"${body}")" = 0 ]
     for text in \
       'Text {{&lt; env EXTERNAL_TEST_VALUE &gt;}} and {{&lt;env EXTERNAL_TEST_VALUE&gt;}} and {{&lt; env ESCAPED &gt;}} and {{% env PERCENT %}}.' \
       'Title {{&lt; meta title &gt;}}, {{&lt;meta title&gt;}}, {{&lt; meta title &gt;}} and {{% meta title %}}.' \
       '>{{&lt;env EXTERNAL_TEST_VALUE&gt;}}</code>' \
       '{{&lt; env EXTERNAL_TEST_VALUE "{x}" &gt;}}' \
       '{{&lt; external included.md &gt;}}' \
-      'href="https://example.org/{{%3C'; do
+      'href="https://example.org/{{%3C' \
+      'id="about-meta-title"'; do
       expect "${name}" "shows ${text}" grep -qF "${text}" <<<"${body}"
     done
   done

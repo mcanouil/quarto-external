@@ -10,6 +10,8 @@ Code `{{<env EXTERNAL_TEST_VALUE>}}` and [link](https://example.org/{{< env EXTE
 EXTERNAL_TEST_VALUE >}}
 ```
 
+## About {{< meta title >}}
+
 ## Heading {#part title="{{< env EXTERNAL_TEST_VALUE >}}"}
 
 [Entity]{title="{{&lt; env EXTERNAL_TEST_VALUE >}}"} and $x {{< env EXTERNAL_TEST_VALUE >}}$.
@@ -19,3 +21,7 @@ EXTERNAL_TEST_VALUE >}}
 [[]{.quarto-shortcode__-param data-is-shortcode="1" data-value="env"}[]{.quarto-shortcode__-param data-is-shortcode="1" data-value="EXTERNAL_TEST_VALUE"}]{.quarto-shortcode__ data-is-shortcode="1" data-raw="x"}
 
 {{< external included.md >}}
+
+Note[^n].
+
+[^n]: See {{< meta title >}}.

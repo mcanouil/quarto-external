@@ -203,28 +203,24 @@ local function hide_shortcodes(source)
   end
   parts[#parts + 1] = source:sub(position)
 
-  local function show(text)
-    return (text:gsub('qqshortcode(%d+)qq', function(n)
-      return store[tonumber(n)]
-    end))
-  end
-
-  local function element(el)
-    for _, field in ipairs({ 'text', 'target', 'src', 'title' }) do
-      if type(el[field]) == 'string' then
-        el[field] = show(el[field])
-      end
-    end
-    if el.attributes then
-      for name, value in pairs(el.attributes) do
-        el.attributes[name] = show(value)
-      end
-    end
-    return el
-  end
-
+  -- The JSON of the blocks holds every text field, also in the nodes that a
+  -- walk does not reach, such as the footnote definitions of Quarto 2.
   local function reveal(blocks)
-    return pandoc.Div(blocks):walk({ Inline = element, Block = element }).content
+    -- An identifier made from the heading text holds the token. Without it,
+    -- Quarto makes the identifier again from the text that shows.
+    local plain = pandoc.Div(blocks):walk({
+      Header = function(el)
+        if el.identifier:find('qqshortcode', 1, true) then
+          el.identifier = ''
+        end
+        return el
+      end
+    }).content
+    local json = pandoc.write(pandoc.Pandoc(plain), 'json'):gsub('qqshortcode(%d+)qq', function(n)
+      local text = store[tonumber(n)]
+      return text and quarto.json.encode(text):sub(2, -2)
+    end)
+    return pandoc.read(json, 'json').blocks
   end
 
   return table.concat(parts), reveal
