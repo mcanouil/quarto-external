@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Render the fixtures and check the `enabled` switch of the external shortcode.
+# Render the fixtures and check the external shortcode.
 # Run from any directory: bash tests/run.sh
 set -euo pipefail
 
@@ -95,5 +95,88 @@ else
   echo "FAIL section-cache: output differs, see above" >&2
   failures=$((failures + 1))
 fi
+
+# A remote file shows its shortcodes as text, unless the document asks to run them.
+# The files are served from this machine, so the test needs no network.
+work=remote/_work
+rm -rf "${work}"
+mkdir -p "${work}"
+server=''
+trap 'if [ -n "${server}" ]; then kill "${server}"; fi; rm -rf "${work}" remote-*.qmd remote-*.html remote-*_files' EXIT
+python3 remote/serve.py remote "${work}/port" &
+server=$!
+tries=0
+while [ ! -s "${work}/port" ]; do
+  tries=$((tries + 1))
+  if [ "${tries}" -gt 1000000 ] || ! kill -0 "${server}" 2>/dev/null; then
+    echo 'FAIL remote: the local server did not start' >&2
+    exit 1
+  fi
+done
+address="127.0.0.1:$(cat "${work}/port")"
+
+# A local file with a colon in its name is not a remote file. The name is not
+# valid on Windows, so the test writes the file instead of the repository.
+cp remote/source.qmd "${work}/local:colon.qmd"
+
+page() {
+  local name=$1 option=$2
+  shift 2
+  {
+    printf -- '---\ntitle: "%s"\n' "${name}"
+    if [ -n "${option}" ]; then
+      printf 'extensions:\n  external:\n    remote-shortcodes: %s\n' "${option}"
+    fi
+    printf -- '---\n'
+    printf '\n{{< external %s >}}\n' "$@"
+  } >"${name}.qmd"
+  if ! EXTERNAL_TEST_VALUE=value-of-the-build quarto render "${name}.qmd" --quiet; then
+    echo "render failed: ${name}" >&2
+    return 1
+  fi
+}
+
+# The number of lines of a page that hold the value of the variable.
+shown() {
+  grep -c 'value-of-the-build' "$1.html" || true
+}
+
+expect() {
+  local name=$1 what=$2
+  shift 2
+  if "$@"; then
+    echo "ok   ${name}: ${what}"
+  else
+    echo "FAIL ${name}: ${what}" >&2
+    failures=$((failures + 1))
+  fi
+}
+
+page remote-qmd '' "http://${address}/source.qmd"
+page remote-md '' "http://${address}/source.md"
+page remote-part '' "http://${address}/source.qmd#part"
+page remote-lines '' "http://${address}/source.qmd#L1-3"
+page remote-case '' "HTTP://${address}/source.qmd"
+page remote-relative '' "//${address}/source.qmd"
+page remote-string '"yes"' "http://${address}/source.qmd"
+page remote-on 'true' "http://${address}/source.qmd"
+page remote-local '' "${work}/local:colon.qmd"
+
+for name in remote-qmd remote-md remote-part remote-lines remote-case remote-relative remote-string; do
+  expect "${name}" 'no shortcode runs' [ "$(shown "${name}")" = 0 ]
+done
+for name in remote-qmd remote-md remote-case remote-relative remote-string; do
+  for text in \
+    'Text {{&lt; env EXTERNAL_TEST_VALUE &gt;}} and {{&lt;env EXTERNAL_TEST_VALUE&gt;}}' \
+    '>{{&lt;env EXTERNAL_TEST_VALUE&gt;}}</code>' \
+    '{{&lt; env EXTERNAL_TEST_VALUE "{x}" &gt;}}' \
+    '{{&lt; external included.md &gt;}}' \
+    'href="https://example.org/%7B%7B%3C'; do
+    expect "${name}" "shows ${text}" grep -qF "${text}" "${name}.html"
+  done
+done
+expect remote-qmd 'shows an escaped shortcode as Quarto does' grep -qF 'and {{&lt; env ESCAPED &gt;}} and' remote-qmd.html
+expect remote-on 'runs the shortcodes' [ "$(shown remote-on)" -gt 0 ]
+expect remote-local 'runs the shortcodes' [ "$(shown remote-local)" -gt 0 ]
 
 exit "${failures}"

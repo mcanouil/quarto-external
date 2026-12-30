@@ -7,6 +7,10 @@ options:
     type: boolean
     default: true
     description: "Enable or disable external."
+  remote-shortcodes:
+    type: boolean
+    default: false
+    description: "When true, a remote .qmd file runs its shortcodes. Otherwise a remote file shows them as text."
 
 shortcodes:
   external:
