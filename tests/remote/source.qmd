@@ -22,6 +22,8 @@ EXTERNAL_TEST_VALUE >}}
 
 {{< external included.md >}}
 
+[titled](https://example.org/ "{{< env EXTERNAL_TEST_VALUE >}}") ![image](none.png){alt="{{<env EXTERNAL_TEST_VALUE>}}"} and {{< meta {{< env EXTERNAL_TEST_VALUE >}} >}}.
+
 Note[^n].
 
-[^n]: See {{< meta title >}}.
+[^n]: See {{< env EXTERNAL_TEST_VALUE >}} and `{{<env EXTERNAL_TEST_VALUE>}}`.

@@ -103,7 +103,7 @@ rm -rf "${work}"
 mkdir -p "${work}"
 server=''
 q2_dir=''
-trap 'if [ -n "${server}" ]; then kill "${server}"; fi; rm -rf "${work}" ${q2_dir:+"${q2_dir}"} remote-*.qmd remote-*.html remote-*_files' EXIT
+trap 'if [ -n "${server}" ]; then kill "${server}"; fi; rm -rf "${work}" ${q2_dir:+"${q2_dir}"} {remote,md}-*.qmd {remote,md}-*.html {remote,md}-*_files' EXIT
 python3 remote/serve.py remote "${work}/port" &
 server=$!
 tries=0
@@ -163,6 +163,29 @@ page remote-relative '' "//${address}/source.qmd"
 page remote-string '"yes"' "http://${address}/source.qmd"
 page remote-on 'true' "http://${address}/source.qmd"
 page remote-local '' "${work}/local:colon.qmd"
+# A Markdown file never runs its shortcodes, wherever it comes from.
+cp remote/source.md "${work}/source.markdown"
+page md-local '' remote/source.md
+page md-markdown '' "${work}/source.markdown"
+page md-part '' 'remote/source.md#part'
+page md-lines '' 'remote/source.md#L1-13'
+page md-remote-on 'true' "http://${address}/source.md"
+
+for name in md-local md-markdown md-part md-lines md-remote-on; do
+  expect "${name}" 'no shortcode runs' [ "$(shown "${name}")" = 0 ]
+  # A copy of a code block gives the text as the author wrote it.
+  expect "${name}" 'no invisible character in code' \
+    [ "$(sed -n '/<pre/,/<\/pre>/p;s/.*\(<code[^>]*>[^<]*<\/code>\).*/\1/p' "${name}.html" | grep -c $'\u2060')" = 0 ]
+done
+for name in md-local md-markdown md-remote-on; do
+  for text in \
+    'Text {{&lt; env EXTERNAL_TEST_VALUE &gt;}} and {{&lt;env EXTERNAL_TEST_VALUE&gt;}}' \
+    '>{{&lt;env EXTERNAL_TEST_VALUE&gt;}}</code>' \
+    '{{&lt; env EXTERNAL_TEST_VALUE "{x}" &gt;}}' \
+    '{{&lt; meta {{&lt; env EXTERNAL_TEST_VALUE &gt;}} &gt;}}'; do
+    expect "${name}" "shows ${text}" grep -qF "${text}" "${name}.html"
+  done
+done
 
 for name in remote-qmd remote-md remote-part remote-lines remote-case remote-relative remote-string; do
   expect "${name}" 'no shortcode runs' [ "$(shown "${name}")" = 0 ]

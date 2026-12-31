@@ -72,7 +72,7 @@ The suffix decides the parser, and the two behave differently.
 | Suffix | Parser | Shortcodes in the file |
 | --- | --- | --- |
 | `.qmd` | Quarto's own | Run in Quarto 1 for a local file, so citations, cross-references, and shortcodes work. A [remote file](#remote-files) shows them as text by default. Quarto 2 reads the file as plain Markdown, [shows them as text](#quarto-2) and the extension warns once. |
-| `.md`, `.markdown` | Pandoc's reader | Escaped, so they render as visible text. Quarto 2 [shows them as text](#quarto-2) too. |
+| `.md`, `.markdown` | Pandoc's reader | Never run, also in code and attributes, so they show as text. This holds for a local and a remote file. Quarto 2 [shows them as text](#quarto-2) too. |
 
 : What the suffix changes. {.striped .hover tbl-colwidths="[18,22,60]"}
 

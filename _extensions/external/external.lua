@@ -81,48 +81,6 @@ local function strip_yaml_frontmatter(contents)
   return contents
 end
 
---- Escape every Quarto shortcode in the source so it renders verbatim.
---- Iterates from innermost to outermost using opaque placeholders so a
---- shortcode body containing another shortcode is handled correctly.
---- Each `{{< ... >}}` becomes `{{{< ... >}}}` (Quarto's literal form).
---- @param source string Source markdown
---- @return string Source with all shortcodes escaped
-local function escape_shortcodes(source)
-  if source == nil or source == '' then
-    return source or ''
-  end
-  --- @type table<integer, string> Stored escaped tokens.
-  local store = {}
-  --- @type integer Placeholder index counter.
-  local idx = 0
-  --- @type string|nil Previous iteration value, for fixed-point detection.
-  local prev
-  --- @type integer Safety counter to avoid pathological inputs.
-  local iter = 0
-  -- The pattern excludes `{` and `}` in the body, so each pass only matches
-  -- shortcodes that contain no nested shortcodes. Replacing matches with
-  -- placeholders that contain no braces exposes the next-outer layer on the
-  -- following pass, working outward to a fixed point.
-  repeat
-    iter = iter + 1
-    if iter > 100 then
-      break
-    end
-    prev = source
-    source = source:gsub('{{<([^{}]-)[ \t]>}}', function(body)
-      idx = idx + 1
-      store[idx] = '{{{<' .. body .. ' >}}}'
-      return '\x01' .. idx .. '\x02'
-    end)
-  until source == prev
-  -- Placeholders use control characters that never appear in the escaped form,
-  -- so a single pass restores every one.
-  source = source:gsub('\x01(%d+)\x02', function(n)
-    return store[tonumber(n)]
-  end)
-  return source
-end
-
 --- Word joiners (U+2060) are invisible. The first stops `{{<` from opening a shortcode,
 --- and the second stops `<name` from being read as an HTML tag.
 local OPENER = '{{<'
@@ -456,9 +414,8 @@ end
 local warned_unprocessed = false
 
 --- Parse blocks from raw markdown, dispatching on `.qmd` vs `.md/.markdown`.
---- For Markdown files, every shortcode in the source is escaped first so it
---- renders as literal text (Quarto would otherwise reinterpret it).
---- For a remote file, no shortcode runs unless the document asks for it.
+--- A Markdown file never runs its shortcodes.
+--- A remote `.qmd` file runs none unless the document asks for it.
 --- Quarto 2 shows every shortcode of an included file as text.
 --- @param source string Raw markdown source
 --- @param uri string Source URI, used to detect `.qmd` and remote files
@@ -466,7 +423,8 @@ local warned_unprocessed = false
 --- @return table Parsed Pandoc blocks
 local function parse_blocks(source, uri, run_remote)
   local hidden = not runs_included_shortcodes()
-  local disarm = hidden or (is_remote(uri) and not run_remote)
+  local qmd = uri:lower():match('%.qmd$') ~= nil
+  local disarm = hidden or not qmd or (is_remote(uri) and not run_remote)
   local reveal
   if hidden then
     source, reveal = hide_shortcodes(source)
@@ -474,7 +432,7 @@ local function parse_blocks(source, uri, run_remote)
     source = break_shortcodes(source)
   end
   local blocks
-  if uri:lower():match('%.qmd$') then
+  if qmd then
     local reason
     blocks, reason = engine.string_to_blocks(source)
     if reason and not warned_unprocessed then
@@ -482,7 +440,7 @@ local function parse_blocks(source, uri, run_remote)
       log.log_warning(EXTENSION_NAME, 'Included .qmd content is parsed as plain Markdown: ' .. reason .. '.')
     end
   else
-    blocks = pandoc.read(disarm and source or escape_shortcodes(source)).blocks
+    blocks = pandoc.read(source).blocks
   end
   if reveal then
     blocks = reveal(blocks)
