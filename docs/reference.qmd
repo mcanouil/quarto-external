@@ -137,10 +137,8 @@ Pulling four sections out of one remote file is one request.
 A failure over the shift includes the content anyway, with no shift or a truncated one.
 Every other failure in that table removes only the shortcode and keeps the rest of the document.
 
-A target that cannot be read or fetched gives one warning for each call that names it.
-The render then ends with exit status 0, so read the log to find the missing content.
-To stop a Quarto 2 render on a warning, use `q2 render --strict`.
-`quarto render` has no such option in Quarto 1.
+The render still ends with exit status 0, so read the log.
+To stop a Quarto 2 render on a warning, use `q2 render --strict`; Quarto 1 has no such option.
 
 ## Limitations
 

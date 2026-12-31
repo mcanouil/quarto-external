@@ -49,7 +49,6 @@ local fetch_cache = {}
 --- @return string|nil Contents, or nil on fetch failure
 local function fetch_contents(uri)
   if fetch_cache[uri] == nil then
-    -- Quarto 1 raises an error for a target that it cannot read, and Quarto 2 returns nil.
     local ok, _mt, fetched = pcall(pandoc.mediabag.fetch, uri)
     fetch_cache[uri] = ok and fetched or false
   end
