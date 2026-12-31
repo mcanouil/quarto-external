@@ -52,6 +52,15 @@ for marker in 'Start marker' 'Second marker' 'Third marker' 'Fourth marker' 'End
   fi
 done
 
+# Each failed call gives a warning, and the render goes on.
+log=$(quarto render error-paths.qmd 2>&1)
+for message in 'Line range ' 'Section or div '; do
+  if ! grep -qF "(W) [external] ${message}" <<<"${log}"; then
+    echo "FAIL error-paths: no warning '${message}'" >&2
+    failures=$((failures + 1))
+  fi
+done
+
 # Sections of one file, included more than once. Each call gets its own blocks,
 # and the file is parsed again only when a call repeats a figure, theorem or callout.
 if diff <(
@@ -233,6 +242,16 @@ if command -v q2 >/dev/null; then
       expect "${name}" "shows ${text}" grep -qF "${text}" <<<"${body}"
     done
   done
+
+  # Quarto 1 stops on a file that it cannot read, so only Quarto 2 reaches this warning.
+  printf -- '---\ntitle: "missing"\n---\n\n{{< external nope.md >}}\n\nEnd marker.\n' >"${q2_dir}/page.qmd"
+  rm -f "${q2_dir}/page.html"
+  if log=$(cd "${q2_dir}" && q2 render page.qmd 2>&1); then
+    expect 'q2 missing file' 'warns' grep -qE "^Warning: .*\[external\] Could not open file 'nope.md'" <<<"${log}"
+    expect 'q2 missing file' 'writes the page' grep -qF 'End marker' "${q2_dir}/page.html"
+  else
+    expect 'q2 missing file' 'renders' false
+  fi
 else
   echo 'skip q2: q2 is not on the path'
 fi

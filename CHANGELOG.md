@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- fix: A wrong option, a line range that is empty or a section that is not found no longer makes Quarto 2 end with an error. Both versions of Quarto now show a warning and write the page.
+
 ## 1.10.1 (2026-12-31)
 
 - fix: Render an included file that holds a shortcode under Quarto 2, and show the shortcode as text. (#78)
