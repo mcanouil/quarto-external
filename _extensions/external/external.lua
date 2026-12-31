@@ -614,7 +614,7 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
   --- @type string|nil Contents of the fetched file
   local contents = fetch_contents(uri)
   if not contents then
-    log.log_error(
+    log.log_warning(
       EXTENSION_NAME,
       'Could not open file \'' .. uri .. '\'. ' ..
       'Please check that the file path is correct and the file is accessible.'
@@ -633,7 +633,7 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
     --- @type string|nil Raw slice between line_start and line_end (inclusive).
     local slice = slice_by_lines(contents, line_start, line_end)
     if slice == nil then
-      log.log_error(
+      log.log_warning(
         EXTENSION_NAME,
         'Line range \'L' .. line_start .. '-' .. line_end .. '\' is empty in \'' .. uri .. '\'. ' ..
         'Check that the file has at least ' .. line_end .. ' lines and that start <= end.'
@@ -644,7 +644,7 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
   else
     blocks = select_blocks(contents, uri, element_id, run_remote)
     if not blocks then
-      log.log_error(
+      log.log_warning(
         EXTENSION_NAME,
         'Section or div \'#' .. element_id .. '\' not found in \'' .. uri .. '\'. ' ..
         'Please check that the identifier matches a header or div in the file, ' ..

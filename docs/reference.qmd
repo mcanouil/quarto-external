@@ -126,20 +126,22 @@ Pulling four sections out of one remote file is one request.
 | Rule | On failure |
 | --- | --- |
 | Suffix is `.md`, `.markdown`, or `.qmd`. | Warns, and nothing is included. |
-| The file can be read or fetched. | Stops the render. |
-| The `#<id>` matches a heading or a div. | Errors, and nothing is included. |
-| The line range is non-empty and within the file. | Errors, and nothing is included. |
+| The file can be read or fetched. | Quarto 1 stops the render. Quarto 2 warns, and nothing is included. |
+| The `#<id>` matches a heading or a div. | Warns, and nothing is included. |
+| The line range is non-empty and within the file. | Warns, and nothing is included. |
 | `shift-heading-level-by` is a number. | Warns, and no shift is applied. |
 | `shift-heading-level-by` is a whole number. | Warns, and the value is truncated towards zero. |
 
 : Validation rules and what happens when a value fails them. {.striped .hover tbl-colwidths="[55,45]"}
 
 A failure over the shift includes the content anyway, with no shift or a truncated one.
-Every other failure in that table leaves the surrounding document intact and removes only the shortcode, except one.
+Every other failure in that table removes only the shortcode and keeps the rest of the document, with one exception.
 
-A target that cannot be read or fetched stops the render.
-Pandoc raises rather than reporting the failure, so the extension never reaches the message it holds for that case.
-Check a path before you rely on it, and expect a failed build rather than a document with a gap in it.
+In Quarto 1, a target that cannot be read or fetched stops the render.
+Pandoc raises an error before the extension can report the failure.
+In Quarto 2, the extension shows a warning and writes the page without the content.
+To stop a Quarto 2 render on a warning, use `q2 render --strict`.
+Check each path before you use it.
 
 ## Limitations
 
