@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- fix: A wrong option, a line range that is empty or a section that is not found no longer makes Quarto 2 end with an error. Both versions of Quarto now show a warning and write the page.
+- fix: A wrong option, a line range that is empty or a section that is not found no longer makes Quarto 2 end with an error. Both versions of Quarto now show a warning and write the page. (#80)
 
 ## 1.10.1 (2026-12-31)
 
