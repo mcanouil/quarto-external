@@ -112,7 +112,8 @@ rm -rf "${work}"
 mkdir -p "${work}"
 server=''
 q2_dir=''
-trap 'if [ -n "${server}" ]; then kill "${server}"; fi; rm -rf "${work}" ${q2_dir:+"${q2_dir}"} {remote,md}-*.qmd {remote,md}-*.html {remote,md}-*_files' EXIT
+missing_dir=''
+trap 'if [ -n "${server}" ]; then kill "${server}"; fi; rm -rf "${work}" ${q2_dir:+"${q2_dir}"} ${missing_dir:+"${missing_dir}"} {remote,md}-*.qmd {remote,md}-*.html {remote,md}-*_files' EXIT
 python3 remote/serve.py remote "${work}/port" &
 server=$!
 tries=0
@@ -242,18 +243,55 @@ if command -v q2 >/dev/null; then
       expect "${name}" "shows ${text}" grep -qF "${text}" <<<"${body}"
     done
   done
-
-  # Quarto 1 stops on a file that it cannot read, so only Quarto 2 reaches this warning.
-  printf -- '---\ntitle: "missing"\n---\n\n{{< external nope.md >}}\n\nEnd marker.\n' >"${q2_dir}/page.qmd"
-  rm -f "${q2_dir}/page.html"
-  if log=$(cd "${q2_dir}" && q2 render page.qmd 2>&1); then
-    expect 'q2 missing file' 'warns' grep -qE "^Warning: .*\[external\] Could not open file 'nope.md'" <<<"${log}"
-    expect 'q2 missing file' 'writes the page' grep -qF 'End marker' "${q2_dir}/page.html"
-  else
-    expect 'q2 missing file' 'renders' false
-  fi
 else
   echo 'skip q2: q2 is not on the path'
 fi
+
+# A file or URL that cannot be read gives one warning for each call, with the
+# same words on both engines, and the rest of the page stays.
+missing_dir=$(mktemp -d)
+cp -R ../_extensions "${missing_dir}/_extensions"
+cp included.md "${missing_dir}/"
+cat >"${missing_dir}/page.qmd" <<PAGE
+---
+title: "Missing"
+format: html
+---
+
+Start marker.
+
+{{< external nope.md >}}
+
+Inline {{< external nope.md#part >}} marker.
+
+{{< external http://${address}/nope.md >}}
+
+{{< external https://absent.invalid/nope.md >}}
+
+{{< external included.md >}}
+
+End marker.
+PAGE
+for engine in quarto q2; do
+  if ! command -v "${engine}" >/dev/null; then
+    continue
+  fi
+  name="${engine} missing"
+  rm -f "${missing_dir}/page.html"
+  if ! log=$(cd "${missing_dir}" && "${engine}" render page.qmd 2>&1); then
+    expect "${name}" 'renders' false
+    continue
+  fi
+  for target in 'nope.md 2' "http://${address}/nope.md 1" 'https://absent.invalid/nope.md 1'; do
+    message="[external] Could not open file '${target% *}'. Please check that the file path is correct and the file is accessible."
+    expect "${name}" "${target##* } warning(s) for ${target% *}" \
+      [ "$(grep -E '^(\(W\)|Warning:) ' <<<"${log}" | grep -cF "${message}")" = "${target##* }" ]
+  done
+  for text in 'Start marker' '<p>Inline *marker\.</p>' 'Included marker paragraph' 'End marker'; do
+    expect "${name}" "keeps ${text}" grep -q "${text}" "${missing_dir}/page.html"
+  done
+  expect "${name}" 'leaves no placeholder and no empty paragraph' \
+    [ "$(grep -cE '\?external|<p></p>' "${missing_dir}/page.html")" = 0 ]
+done
 
 exit "${failures}"

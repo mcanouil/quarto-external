@@ -40,22 +40,20 @@ local checker = check.new(schema, EXTENSION_NAME)
 --- Avoids refetching the same file for repeated shortcodes in one render.
 --- Lifetime is one Lua state, which Quarto re-creates per render, so this
 --- never leaks across documents in batch renders.
---- @type table<string, string>
+--- Holds `false` for a URI that could not be read.
+--- @type table<string, string|false>
 local fetch_cache = {}
 
 --- Fetch file contents, using the in-process cache when possible.
 --- @param uri string File URI to fetch
 --- @return string|nil Contents, or nil on fetch failure
 local function fetch_contents(uri)
-  if fetch_cache[uri] ~= nil then
-    return fetch_cache[uri]
+  if fetch_cache[uri] == nil then
+    -- Quarto 1 raises an error for a target that it cannot read, and Quarto 2 returns nil.
+    local ok, _mt, fetched = pcall(pandoc.mediabag.fetch, uri)
+    fetch_cache[uri] = ok and fetched or false
   end
-  local _mt, fetched = pandoc.mediabag.fetch(uri)
-  if not fetched then
-    return nil
-  end
-  fetch_cache[uri] = fetched
-  return fetched
+  return fetch_cache[uri] or nil
 end
 
 --- Strip YAML frontmatter from markdown source.

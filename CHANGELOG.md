@@ -3,6 +3,7 @@
 ## Unreleased
 
 - fix: A wrong option, a line range that is empty or a section that is not found no longer makes Quarto 2 end with an error. Both versions of Quarto now show a warning and write the page. (#80)
+- fix: A file or URL that cannot be read no longer stops a Quarto 1 render. Quarto 1 now does the same as Quarto 2: it shows a warning that names the target, includes nothing and writes the rest of the page. If you relied on the render to stop, look for the warning in the log.
 
 ## 1.10.1 (2026-12-31)
 
