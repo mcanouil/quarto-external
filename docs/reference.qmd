@@ -138,6 +138,8 @@ A failure over the shift includes the content anyway, with no shift or a truncat
 Every other failure in that table removes only the shortcode and keeps the rest of the document.
 
 The render still ends with exit status 0, so read the log.
+In Quarto 1, the warning for a target that cannot be read ends with the cause, for example `Cause: HTTP 404 Not Found.`
+Quarto 2 shows the cause for a URL on a line of its own.
 To stop a Quarto 2 render on a warning, use `q2 render --strict`; Quarto 1 has no such option.
 
 ## Limitations

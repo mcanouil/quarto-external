@@ -244,6 +244,7 @@ A file that cannot be read gives a warning, and the rest of the page stays:
 ```
 
 The warning names the file, `Could not open file '_examples/absent.qmd'`, and nothing is included.
+In Quarto 1, the warning ends with the cause, such as a file that is not found or an HTTP status.
 Read the render log before you publish, because the page is written without the content.
 
 A fragment that matches nothing also leaves the rest of the page alone:

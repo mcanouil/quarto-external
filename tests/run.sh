@@ -267,6 +267,12 @@ for engine in quarto q2; do
     expect "${name}" "${target##* } warning(s) for ${target% *}" \
       [ "$(grep -E '^(\(W\)|Warning:) ' <<<"${log}" | grep -cF "${message}")" = "${target##* }" ]
   done
+  if [ "${engine}" = quarto ]; then
+    for cause in "File 'nope.md' not found in resource path." 'HTTP 404 File not found.' 'does not exist ('; do
+      expect "${name}" "gives the cause ${cause}" \
+        grep -qF "the file is accessible. Cause: ${cause}" <<<"${log}"
+    done
+  fi
   for text in 'Start marker' '<p>Inline *marker\.</p>' 'Included marker paragraph' 'End marker'; do
     expect "${name}" "keeps ${text}" grep -q "${text}" "${pages_dir}/page.html"
   done
