@@ -36,26 +36,42 @@ local engine = require(quarto.utils.resolve_path('_vendor/quarto-lua-modules/eng
 --- render carries on: a configuration file must not stop a document.
 local checker = check.new(schema, EXTENSION_NAME)
 
---- In-memory cache of fetched file contents, keyed by URI.
+--- In-memory cache of the result of each fetch, keyed by URI.
 --- Avoids refetching the same file for repeated shortcodes in one render.
 --- Lifetime is one Lua state, which Quarto re-creates per render, so this
 --- never leaks across documents in batch renders.
---- @type table<string, string>
+--- @type table<string, {contents: string|nil, cause: string|nil}>
 local fetch_cache = {}
+
+--- Reduce an error of `pandoc.mediabag.fetch` to its cause, on one line.
+--- For a URL, Pandoc prints the whole HTTP request and response around the cause.
+--- @param err any Error that the fetch raised
+--- @return string
+local function fetch_cause(err)
+  local text = tostring(err)
+  local status, reason = text:match('StatusCodeException.-statusCode = (%d+), statusMessage = "([^"]*)"')
+  local cause = status and ('HTTP ' .. status .. ' ' .. reason)
+    or text:match('ConnectionFailure .*: (.-)%)%s*$')
+  if not cause then
+    local detail = text:match('\n}\n (.*)$')
+    if detail and detail:find('{', 1, true) then
+      detail = detail:match('^%(?(%a+)')
+    end
+    cause = detail or text
+  end
+  return (cause:gsub('%s+', ' '):gsub(' $', ''))
+end
 
 --- Fetch file contents, using the in-process cache when possible.
 --- @param uri string File URI to fetch
---- @return string|nil Contents, or nil on fetch failure
+--- @return string|nil contents Contents, or nil on fetch failure
+--- @return string|nil cause Cause of the failure, when the engine gives one
 local function fetch_contents(uri)
-  if fetch_cache[uri] ~= nil then
-    return fetch_cache[uri]
+  if fetch_cache[uri] == nil then
+    local ok, result, fetched = pcall(pandoc.mediabag.fetch, uri)
+    fetch_cache[uri] = ok and { contents = fetched } or { cause = fetch_cause(result) }
   end
-  local _mt, fetched = pandoc.mediabag.fetch(uri)
-  if not fetched then
-    return nil
-  end
-  fetch_cache[uri] = fetched
-  return fetched
+  return fetch_cache[uri].contents, fetch_cache[uri].cause
 end
 
 --- Strip YAML frontmatter from markdown source.
@@ -612,12 +628,13 @@ local function include_external(args, kwargs, _meta, _raw_args, _context)
   end
 
   --- @type string|nil Contents of the fetched file
-  local contents = fetch_contents(uri)
+  local contents, cause = fetch_contents(uri)
   if not contents then
     log.log_warning(
       EXTENSION_NAME,
       'Could not open file \'' .. uri .. '\'. ' ..
-      'Please check that the file path is correct and the file is accessible.'
+      'Please check that the file path is correct and the file is accessible.' ..
+      (cause and ' Cause: ' .. cause .. '.' or '')
     )
     return {}
   end

@@ -235,19 +235,19 @@ Write every path in a file meant for inclusion the way the including page needs 
 
 ## When the target is missing
 
-The two calls below are printed rather than run.
-One of them would stop this render, and the other would put an error in it.
+The two calls below are printed rather than run, because each one would add a warning to this render.
 
-A file that cannot be read stops the render:
+A file that cannot be read gives a warning, and the rest of the page stays:
 
 ```markdown
 {{{< external _examples/absent.qmd >}}}
 ```
 
-Quarto reports `File '_examples/absent.qmd' not found in resource path`, and no page is produced.
-Check the path before you commit the call.
+The warning names the file, `Could not open file '_examples/absent.qmd'`, and nothing is included.
+In Quarto 1, the warning ends with the cause, such as a file that is not found or an HTTP status.
+Read the render log before you publish, because the page is written without the content.
 
-A fragment that matches nothing is milder, and leaves the rest of the page alone:
+A fragment that matches nothing also leaves the rest of the page alone:
 
 ```markdown
 {{{< external _examples/sample.qmd#absent-section >}}}
@@ -267,7 +267,7 @@ The first argument can be a URL, and the file is fetched while the document rend
 
 That call is printed rather than run, on purpose.
 A rendered one would make this site's own build wait on a network request.
-A target that moves or disappears then stops the build, as a missing local file does.
+A target that moves or disappears then gives a warning, as a missing local file does, and the page is published without the content.
 Version the file with the project when you can.
 See [Caching](reference.qmd#caching) for what several calls on one URI cost.
 

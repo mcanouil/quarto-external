@@ -118,7 +118,7 @@ Quarto 2 runs no shortcode of an included file, with or without the option.
 
 ## Caching
 
-Each URI is fetched once per render, however many shortcodes name it.
+Each URI is fetched once per render, however many shortcodes name it, also when the fetch fails.
 Pulling four sections out of one remote file is one request.
 
 ## Validation
@@ -126,7 +126,7 @@ Pulling four sections out of one remote file is one request.
 | Rule | On failure |
 | --- | --- |
 | Suffix is `.md`, `.markdown`, or `.qmd`. | Warns, and nothing is included. |
-| The file can be read or fetched. | Quarto 1 stops the render. Quarto 2 warns, and nothing is included. |
+| The file can be read or fetched. | Warns, and nothing is included. |
 | The `#<id>` matches a heading or a div. | Warns, and nothing is included. |
 | The line range is non-empty and within the file. | Warns, and nothing is included. |
 | `shift-heading-level-by` is a number. | Warns, and no shift is applied. |
@@ -135,13 +135,12 @@ Pulling four sections out of one remote file is one request.
 : Validation rules and what happens when a value fails them. {.striped .hover tbl-colwidths="[55,45]"}
 
 A failure over the shift includes the content anyway, with no shift or a truncated one.
-Every other failure in that table removes only the shortcode and keeps the rest of the document, with one exception.
+Every other failure in that table removes only the shortcode and keeps the rest of the document.
 
-In Quarto 1, a target that cannot be read or fetched stops the render.
-Pandoc raises an error before the extension can report the failure.
-In Quarto 2, the extension shows a warning and writes the page without the content.
-To stop a Quarto 2 render on a warning, use `q2 render --strict`.
-Check each path before you use it.
+The render still ends with exit status 0, so read the log.
+In Quarto 1, the warning for a target that cannot be read ends with the cause, for example `Cause: HTTP 404 Not Found.`
+Quarto 2 shows the cause for a URL on a line of its own.
+To stop a Quarto 2 render on a warning, use `q2 render --strict`; Quarto 1 has no such option.
 
 ## Limitations
 
