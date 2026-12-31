@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.10.1 (2026-12-31)
+
 - fix: Render an included file that holds a shortcode under Quarto 2, and show the shortcode as text. (#78)
 - fix: Never run a shortcode of a `.md` file under Quarto 1. A shortcode in code, math or an attribute of such a file ran, and could write a value such as an environment variable into the page. (#78)
 
